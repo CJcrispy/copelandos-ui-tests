@@ -1,0 +1,118 @@
+# Builds CopelandOS and CopelandOS-ui, starts them with an empty database, and runs the suite.
+# CopelandOS and CopelandOS-ui call this for their pull requests. It needs no secrets.
+name: UI tests
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cypress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The repo being changed is tested as the pull request would leave it. The other app repo
+      # comes from the branch the pull request goes to, so prod is tested with prod.
+      OTHER_REF: ${{ github.base_ref == 'main' && github.repository != 'CJcrispy/copelandos-ui-tests' && 'main' || 'test' }}
+      ENV: local
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: copelandos
+          POSTGRES_USER: copelandos
+          POSTGRES_PASSWORD: copelandos
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U copelandos" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: CJcrispy/copelandos-ui-tests
+          ref: ${{ github.repository == 'CJcrispy/copelandos-ui-tests' && github.ref || 'main' }}
+          path: tests
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: CJcrispy/CopelandOS
+          ref: ${{ github.repository == 'CJcrispy/CopelandOS' && github.ref || env.OTHER_REF }}
+          path: api
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: CJcrispy/CopelandOS-ui
+          ref: ${{ github.repository == 'CJcrispy/CopelandOS-ui' && github.ref || env.OTHER_REF }}
+          path: ui
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: api/pom.xml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Build the API
+        working-directory: api
+        run: mvn -B -q -DskipTests package
+
+      - name: Build the UI
+        working-directory: ui
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8080
+        run: npm ci && npm run build
+
+      - name: Start the app
+        env:
+          OWNER_USERNAME: owner
+          OWNER_PASSWORD: Throwaway-owner-1!
+        run: |
+          java -jar api/target/*.jar > api.log 2>&1 &
+          (cd ui && exec npm start) > ui.log 2>&1 &
+          for url in http://localhost:8080/actuator/health http://localhost:3000/login; do
+            curl -fsS -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors --max-time 150 "$url"
+          done
+
+      - uses: cypress-io/github-action@v7
+        with:
+          working-directory: tests
+          runTests: false
+
+      - name: Create the test user
+        working-directory: tests
+        env:
+          PGPASSWORD: copelandos
+          OWNER_USERNAME: owner
+          OWNER_PASSWORD: Throwaway-owner-1!
+        run: |
+          # A new owner has to change the password before doing anything else.
+          psql -h localhost -U copelandos -d copelandos -v ON_ERROR_STOP=1 \
+            -c "UPDATE users SET must_change_password = false WHERE username = 'owner'"
+          npm run create-user
+
+      - name: Run the UI tests
+        working-directory: tests
+        run: npm test
+
+      - name: Show the app logs
+        if: failure()
+        run: tail -n 200 api.log ui.log
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: cypress-reports
+          path: |
+            tests/cypress/reports
+            tests/cypress/screenshots
+          if-no-files-found: ignore

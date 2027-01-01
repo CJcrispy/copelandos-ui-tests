@@ -1,0 +1,10 @@
+{
+  "title": "Stardew Valley",
+  "fields": {
+    "platform": "PC",
+    "status": "Backlog",
+    "genre": "Simulation",
+    "release-date": "2016-02-26"
+  },
+  "shown": ["PC", "Backlog", "Simulation"]
+}

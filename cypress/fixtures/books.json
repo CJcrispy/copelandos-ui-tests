@@ -1,0 +1,10 @@
+{
+  "title": "The Hobbit",
+  "fields": {
+    "subtitle": "There and Back Again",
+    "author": "J.R.R. Tolkien",
+    "status": "Want To Read",
+    "genre": "Fantasy"
+  },
+  "shown": ["There and Back Again", "J.R.R. Tolkien", "Want To Read", "Fantasy"]
+}

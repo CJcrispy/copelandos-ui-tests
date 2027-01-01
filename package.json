@@ -1,0 +1,19 @@
+{
+  "name": "copelandos-ui-tests",
+  "version": "1.0.0",
+  "description": "Cypress BDD UI tests for CopelandOS",
+  "license": "ISC",
+  "private": true,
+  "scripts": {
+    "open": "cypress open --e2e --browser chrome",
+    "create-user": "node scripts/create-test-user.js",
+    "test": "cypress run --browser chrome"
+  },
+  "devDependencies": {
+    "@badeball/cypress-cucumber-preprocessor": "^28.0.1",
+    "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
+    "cypress": "^16.6.0",
+    "cypress-mochawesome-reporter": "^5.0.0",
+    "esbuild": "^0.28.2"
+  }
+}

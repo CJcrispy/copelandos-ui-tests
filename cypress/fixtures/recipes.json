@@ -1,0 +1,12 @@
+{
+  "title": "Pancakes",
+  "fields": {
+    "ingredients": "2 cups flour\n1 egg",
+    "steps": "Mix everything.\nFry until golden.",
+    "prep": "10",
+    "cook": "15",
+    "servings": "4",
+    "description": "Weekend breakfast."
+  },
+  "shown": ["Weekend breakfast.", "Mix everything.", "Fry until golden.", "4"]
+}
